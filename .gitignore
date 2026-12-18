@@ -1,11 +1,15 @@
-.venv/
+# Secrets
 .env
 .env.*
 !.env.example
 
+# Python
+.venv/
 __pycache__/
 *.pyc
-.pytest_cache/
 
-data/
+# Cloned repositories
+data/repositories/
+
+# macOS
 .DS_Store

@@ -1,0 +1,8 @@
+grpcio==1.86.1
+grpcio-tools==1.86.1
+neo4j==6.4.1
+protobuf==7.37.0
+python-dotenv==1.2.4
+pytz==2026.6
+PyYAML==6.0.5
+typing_extensions==4.16.0
