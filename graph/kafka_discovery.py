@@ -1,7 +1,7 @@
 from pathlib import Path
 from collections import Counter
 import re
-from config_resolver import resolve_value
+from graph.config_resolver import resolve_value
 
 
 def extract_kafka_topic_references(

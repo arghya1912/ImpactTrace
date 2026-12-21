@@ -1,6 +1,6 @@
 from transformers import AutoTokenizer
-from embedding_preparation import build_embedding_text
-from document_chunker import count_tokens
+from embeddings.embedding_preparation import build_embedding_text
+from documents.document_chunker import count_tokens
 from sentence_transformers import SentenceTransformer
 
 def inspect_token_budget(
@@ -161,3 +161,29 @@ def generate_dense_embeddings(
         show_progress_bar=True,
         prompt=""
     )
+
+
+def encode_bge_query(query: str, model):
+
+    instruction = (
+        "Represent this sentence for searching relevant passages: "
+    )
+
+    query_text = instruction + query.strip()
+
+    token_count = len(model.tokenizer.encode(
+        query_text,
+        add_special_tokens=True,
+        truncation=False
+    ))
+
+    if token_count > model.max_seq_length:
+        raise ValueError("Query exceeds model token limit")
+
+    return model.encode(
+        [query_text],
+        normalize_embeddings=True,
+        convert_to_numpy=True,
+        show_progress_bar=False,
+        prompt=""
+    )[0]

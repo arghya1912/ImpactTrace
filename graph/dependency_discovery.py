@@ -1,5 +1,5 @@
 from urllib.parse import urlsplit
-from config_resolver import resolve_value
+from graph.config_resolver import resolve_value
 
 
 def extract_hostname(value):

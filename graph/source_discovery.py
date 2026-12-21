@@ -1,5 +1,5 @@
 from pathlib import Path
-from config_resolver import resolve_value
+from graph.config_resolver import resolve_value
 
 
 def locate_service_source(

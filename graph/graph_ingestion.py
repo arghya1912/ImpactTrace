@@ -2,11 +2,11 @@ import json
 import subprocess
 from pathlib import Path
 
-from graph_db import get_driver
-from service_discovery import discover_services
-from proto_discovery import extract_proto_apis
-from go_rpc_discovery import extract_go_rpc_references
-from kafka_discovery import extract_kafka_role_candidates
+from graph.graph_db import get_driver
+from graph.service_discovery import discover_services
+from graph.proto_discovery import extract_proto_apis
+from graph.go_rpc_discovery import extract_go_rpc_references
+from graph.kafka_discovery import extract_kafka_role_candidates
 
 
 def create_constraints(driver):

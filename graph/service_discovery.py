@@ -1,9 +1,9 @@
 from pathlib import Path
 import yaml
-from config_resolver import load_env
-from dependency_discovery import extract_communication_dependencies
-from source_discovery import locate_service_source
-from kafka_discovery import extract_kafka_topic_references
+from graph.config_resolver import load_env
+from graph.dependency_discovery import extract_communication_dependencies
+from graph.source_discovery import locate_service_source
+from graph.kafka_discovery import extract_kafka_topic_references
 
 def discover_services(repo_path: Path, compose_file: str) -> dict:
 
