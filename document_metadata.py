@@ -43,7 +43,9 @@ def enrich_documents(
                 "content", "en", "docs", "demo", "services"
             ):
                 if len(parts) == 6:
-                    service_candidate = path.stem
+                    if path.stem not in {"_index", "index"}:
+                        service_candidate = path.stem
+
                 elif len(parts) > 6:
                     service_candidate = parts[5]
 
@@ -51,6 +53,7 @@ def enrich_documents(
 
         enriched.append({
             **document,
+            "service_candidate": service_candidate,
             "service_name": service_candidate if service_id else None,
             "service_id": service_id
         })
