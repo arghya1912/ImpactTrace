@@ -13,3 +13,5 @@ data/repositories/
 
 # macOS
 .DS_Store
+
+data/cache/

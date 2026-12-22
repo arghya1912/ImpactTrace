@@ -51,11 +51,17 @@ def get_affected_services(
     repo_id: str,
     service_name: str,
     manifest: str,
-    max_hops: int = 3
+    max_hops: int = 3,
+    additional_manifests: list[str] | None = None
 ) -> dict:
 
     if not 1 <= max_hops <= 3:
         raise ValueError("max_hops must be between 1 and 3")
+
+    active_manifests = list(dict.fromkeys([
+        manifest,
+        *(additional_manifests or [])
+    ]))
 
     service_id = f"{repo_id}::service::{service_name}"
 
@@ -69,7 +75,10 @@ def get_affected_services(
         WHERE length(p) <= $max_hops
 
           AND all(r IN relationships(p)
-                  WHERE r.manifest = $manifest)
+                  WHERE r.manifest IN $active_manifests)
+
+          AND all(n IN nodes(p)
+                  WHERE n.id STARTS WITH $service_prefix)
 
           AND all(n IN nodes(p)
                   WHERE single(m IN nodes(p) WHERE m = n))
@@ -80,6 +89,7 @@ def get_affected_services(
         WITH dependent, head(collect(p)) AS shortest_path
 
         RETURN dependent.name AS service,
+               dependent.id AS service_id,
                length(shortest_path) AS hops,
                [n IN nodes(shortest_path) | n.name] AS path,
                [r IN relationships(shortest_path) |
@@ -88,8 +98,9 @@ def get_affected_services(
         ORDER BY hops, service
     """, parameters_={
         "service_id": service_id,
-        "manifest": manifest,
-        "max_hops": max_hops
+        "active_manifests": active_manifests,
+        "max_hops": max_hops,
+        "service_prefix": f"{repo_id}::service::"
     })
 
     affected = []
@@ -108,6 +119,7 @@ def get_affected_services(
                 "direct" if row["hops"] == 1 else "indirect"
             ),
             "path": path,
+            "service_id": row["service_id"],
             "edge_evidence": [
                 {
                     "source": path[i],
@@ -126,7 +138,9 @@ def get_affected_services(
         "found": bool(records),
         "manifest": manifest,
         "max_hops": max_hops,
-        "affected_services": affected
+        "affected_services": affected,
+        "target_service_id": service_id,
+        "active_manifests": active_manifests
     }
 
 
@@ -144,10 +158,16 @@ def get_rpc_callers(
         OPTIONAL MATCH
             (s:Service)-[r:RPC_CALL_CANDIDATE]->(m)
 
+        WHERE s.id STARTS WITH $service_prefix
+
         RETURN s.name AS service,
+               s.id AS service_id,
                r.evidence AS evidence,
                m.evidence AS definition_evidence
-    """, parameters_={"method_id": method_id})
+    """, parameters_={
+            "method_id": method_id,
+            "service_prefix": f"{repo_id}::service::"
+        })
 
     return {
         "rpc_method": qualified_name,
@@ -163,7 +183,8 @@ def get_rpc_callers(
                 "evidence": [
                     json.loads(item)
                     for item in (row["evidence"] or [])
-                ]
+                ],
+                "service_id": row["service_id"]
             }
             for row in records
             if row["service"] is not None
@@ -190,10 +211,16 @@ def get_kafka_topic_participants(
             -[r:PUBLISHES_TO_CANDIDATE|CONSUMES_FROM_CANDIDATE]->
             (t)
 
+        WHERE s.id STARTS WITH $service_prefix
+
         RETURN s.name AS service,
-               type(r) AS relationship,
-               r.evidence AS evidence
-    """, parameters_={"topic_id": topic_id})
+            s.id AS service_id,
+            type(r) AS relationship,
+            r.evidence AS evidence
+    """, parameters_={
+            "topic_id": topic_id,
+            "service_prefix": f"{repo_id}::service::"
+        })
 
     producers = []
     consumers = []
@@ -208,7 +235,8 @@ def get_kafka_topic_participants(
             "evidence": [
                 json.loads(entry)
                 for entry in (row["evidence"] or [])
-            ]
+            ],
+            "service_id": row["service_id"],
         }
 
         if row["relationship"] == "PUBLISHES_TO_CANDIDATE":

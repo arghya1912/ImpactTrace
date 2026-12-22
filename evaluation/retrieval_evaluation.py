@@ -1,3 +1,6 @@
+from time import perf_counter
+from statistics import mean
+
 EVAL_CASES = [
     {
         "query": "How can checkout create a custom tracing span?",
@@ -50,3 +53,89 @@ def inspect_reference_evidence(records: list):
             print("Chunk ID:", match["chunk_id"])
             print("Source:", match["source_url"])
             print("Content:", match["content"])
+
+
+
+
+
+def evaluate_retrieval(records, search, top_k=5):
+
+    metrics = []
+
+    for case in EVAL_CASES:
+
+        relevant_ids = {
+            record["chunk_id"]
+            for record in records
+            if record["repository"] == "open-telemetry/opentelemetry.io"
+            and record["file_path"] == case["file_path"]
+            and record["heading_path"] == case["heading_path"]
+        }
+
+        if not relevant_ids:
+            raise ValueError(
+                f"No reference evidence: {case['query']}"
+            )
+
+        start = perf_counter()
+
+        results = search(case["query"], top_k)
+
+        latency = perf_counter() - start
+
+        relevant_ranks = [
+            rank
+            for rank, result in enumerate(results, start=1)
+            if result["chunk_id"] in relevant_ids
+        ]
+
+        retrieved_ids = {
+            result["chunk_id"]
+            for result in results
+        }
+
+        hit = int(bool(relevant_ranks))
+
+        reciprocal_rank = (
+            1 / relevant_ranks[0]
+            if relevant_ranks else 0
+        )
+
+        coverage = (
+            len(relevant_ids & retrieved_ids)
+            / len(relevant_ids)
+        )
+
+        metrics.append({
+            "hit": hit,
+            "reciprocal_rank": reciprocal_rank,
+            "coverage": coverage,
+            "latency": latency
+        })
+
+        print("\nQuery:", case["query"])
+        print("Relevant ranks:", relevant_ranks)
+        print(f"Hit@{top_k}:", hit)
+        print("Reciprocal rank:", round(reciprocal_rank, 4))
+        print("Reference coverage:", round(coverage, 4))
+        print("Latency:", round(latency, 4), "seconds")
+
+    summary = {
+        f"hit@{top_k}": mean(m["hit"] for m in metrics),
+        f"mrr@{top_k}": mean(
+            m["reciprocal_rank"] for m in metrics
+        ),
+        f"reference_coverage@{top_k}": mean(
+            m["coverage"] for m in metrics
+        ),
+        "average_latency_seconds": mean(
+            m["latency"] for m in metrics
+        )
+    }
+
+    print("\nEvaluation summary:")
+
+    for name, value in summary.items():
+        print(name, ":", round(value, 4))
+
+    return summary

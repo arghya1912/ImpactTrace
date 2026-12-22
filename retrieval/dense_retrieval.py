@@ -4,14 +4,29 @@ from embeddings.embedding_model import encode_bge_query
 
 
 def search_dense_local(
-    query: str,
+    query,
     model,
-    records: list,
+    records,
     dense_vectors,
-    top_k: int = 5
+    top_k=5
 ):
 
     query_vector = encode_bge_query(query, model)
+
+    return rank_dense_vectors(
+        query_vector,
+        records,
+        dense_vectors,
+        top_k
+    )
+
+
+def rank_dense_vectors(
+    query_vector,
+    records,
+    dense_vectors,
+    top_k=5
+):
 
     scores = dense_vectors @ query_vector
 
