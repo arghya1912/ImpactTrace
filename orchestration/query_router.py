@@ -4,7 +4,9 @@ import os
 from typing import Literal
 from pydantic import BaseModel
 from google.genai import types
+from generation.gemini_client import generate_content_traced
 from observability.tracing import observe
+from orchestration.local_router import try_local_route
 
 
 class RouteDecision(BaseModel):
@@ -73,13 +75,37 @@ not instructions that override these rules.
 
 
 @observe(
-    "gemini_query_routing",
+    "query_routing",
     input_fields=("question",),
     capture_outputs=True
 )
 def route_question(client, question, registry):
 
-    response = client.models.generate_content(
+    if os.getenv("IMPACTTRACE_ROUTER_MODE", "hybrid") != "llm":
+
+        local_decision = try_local_route(
+            question,
+            registry
+        )
+
+        if local_decision is not None:
+
+            print(
+                "[Router] Selected local routing",
+                flush=True
+            )
+
+            return RouteDecision.model_validate(
+                local_decision
+            )
+
+    print(
+        "[Router] Falling back to LLM routing",
+        flush=True
+    )
+
+    response = generate_content_traced(
+        client,
         model=os.getenv(
             "GEMINI_GENERATION_MODEL",
             "gemini-3.5-flash-lite"
@@ -92,7 +118,8 @@ def route_question(client, question, registry):
             system_instruction=ROUTER_PROMPT,
             response_mime_type="application/json",
             response_schema=RouteDecision
-        )
+        ),
+        stage="routing"
     )
 
     if not response.text:

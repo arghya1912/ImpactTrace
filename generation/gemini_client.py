@@ -1,0 +1,147 @@
+import os
+
+from time import perf_counter
+from google.genai import types
+from langsmith import trace
+
+
+def generate_content_traced(
+    client,
+    *,
+    model,
+    contents,
+    config,
+    stage
+):
+
+    diagnostic_mode = (
+        stage == "routing"
+        and os.getenv("GEMINI_DIAGNOSTIC_MODE") == "1"
+    )
+
+    if diagnostic_mode:
+
+        config = config.model_copy(
+            update={
+                "http_options": types.HttpOptions(
+                    timeout=45000,
+                    retry_options=types.HttpRetryOptions(
+                        attempts=1
+                    )
+                )
+            }
+        )
+
+    messages = [
+        {
+            "role": "system",
+            "content": config.system_instruction
+        },
+        {
+            "role": "user",
+            "content": contents
+        }
+    ]
+
+    with trace(
+        name=f"gemini_{stage}_llm",
+        run_type="llm",
+        inputs={"messages": messages},
+        metadata={
+            "ls_provider": "google_genai",
+            "ls_model_name": model,
+            "stage": stage,
+            "diagnostic_mode": diagnostic_mode
+        }
+    ) as run:
+
+        print(
+            f"[Gemini] Stage: {stage} | Model: {model}",
+            flush=True
+        )
+
+        start = perf_counter()
+
+        try:
+
+            response = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config
+            )
+
+        except Exception as exc:
+
+            print(
+                f"[Gemini Error] {type(exc).__name__} | "
+                f"Status: {getattr(exc, 'code', None)}",
+                flush=True
+            )
+
+            raise
+
+        finally:
+
+            elapsed = perf_counter() - start
+
+            print(
+                f"[Gemini] {stage} API latency: "
+                f"{elapsed:.3f} seconds",
+                flush=True
+            )
+
+        outputs = {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": response.text or ""
+                    }
+                }
+            ]
+        }
+
+        usage = response.usage_metadata
+
+        if usage is not None:
+
+            prompt_tokens = usage.prompt_token_count
+            candidate_tokens = usage.candidates_token_count
+            thinking_tokens = usage.thoughts_token_count or 0
+
+            if (
+                prompt_tokens is not None
+                and candidate_tokens is not None
+            ):
+
+                outputs["usage_metadata"] = {
+                    "input_tokens": prompt_tokens,
+                    "output_tokens": (
+                        candidate_tokens + thinking_tokens
+                    ),
+                    "output_token_details": {
+                        "reasoning": thinking_tokens
+                    },
+                    "total_tokens": (
+                        usage.total_token_count
+                        if usage.total_token_count is not None
+                        else (
+                            prompt_tokens
+                            + candidate_tokens
+                            + thinking_tokens
+                        )
+                    )
+                }
+
+            print("[Gemini] Input tokens:", prompt_tokens)
+            print("[Gemini] Response tokens:", candidate_tokens)
+            print("[Gemini] Thinking tokens:", thinking_tokens)
+            print(
+                "[Gemini] Total tokens:",
+                usage.total_token_count
+            )
+
+        if run is not None:
+            run.end(outputs=outputs)
+
+        return response

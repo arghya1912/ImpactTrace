@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import time
+import tempfile
 
 from google.genai import errors
 from pathlib import Path
@@ -15,6 +16,7 @@ from observability.tracing import observe
 
 MODEL_NAME = "gemini-embedding-2"
 DIMENSIONS = 768
+QUERY_CACHE_DIR = Path("data/cache/query_embeddings")
 
 
 def get_gemini_client():
@@ -188,4 +190,104 @@ def encode_gemini_query(client, query):
 
     text = f"task: search result | query: {query.strip()}"
 
-    return embed_with_retry(client, [text])[0]
+    # Cache identity includes the actual embedding input.
+    fingerprint = hashlib.sha256(
+        json.dumps([
+            "query-v1",
+            MODEL_NAME,
+            DIMENSIONS,
+            text
+        ]).encode("utf-8")
+    ).hexdigest()
+
+    QUERY_CACHE_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    cache_path = QUERY_CACHE_DIR / f"{fingerprint}.npy"
+
+    # Cache hit
+    if cache_path.exists():
+
+        try:
+
+            vector = np.load(
+                cache_path,
+                allow_pickle=False
+            )
+
+            if (
+                vector.shape == (DIMENSIONS,)
+                and np.isfinite(vector).all()
+                and np.isclose(
+                    np.linalg.norm(vector),
+                    1.0,
+                    atol=1e-4
+                )
+            ):
+
+                print(
+                    "[Embedding Cache] HIT",
+                    flush=True
+                )
+
+                return vector.astype(np.float32)
+
+        except (OSError, ValueError):
+
+            print(
+                "[Embedding Cache] Invalid cache file",
+                flush=True
+            )
+
+    # Cache miss
+    print(
+        "[Embedding Cache] MISS",
+        flush=True
+    )
+
+    vector = embed_gemini_texts(
+        client,
+        [text]
+    )[0]
+
+    # Save atomically to prevent partially written files.
+    temp_path = None
+
+    try:
+
+        with tempfile.NamedTemporaryFile(
+            dir=QUERY_CACHE_DIR,
+            suffix=".npy",
+            delete=False
+        ) as temp_file:
+
+            temp_path = Path(temp_file.name)
+
+            np.save(
+                temp_file,
+                vector,
+                allow_pickle=False
+            )
+
+        temp_path.replace(cache_path)
+
+        print(
+            "[Embedding Cache] Vector saved",
+            flush=True
+        )
+
+    except OSError:
+
+        print(
+            "[Embedding Cache] Unable to save vector",
+            flush=True
+        )
+
+    finally:
+
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+
+    return vector

@@ -3,6 +3,7 @@ import json
 
 from google.genai import types
 from pydantic import BaseModel
+from generation.gemini_client import generate_content_traced
 from observability.tracing import observe
 
 from generation.evidence_builder import (
@@ -73,14 +74,16 @@ def generate_grounded_answer(
         "evidence": evidence
     }, ensure_ascii=False)
 
-    response = client.models.generate_content(
+    response = generate_content_traced(
+        client,
         model=model,
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             response_mime_type="application/json",
             response_schema=GroundedAnswer
-        )
+        ),
+        stage="generation"
     )
 
     if not response.text:
