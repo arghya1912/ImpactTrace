@@ -1,4 +1,5 @@
 import json
+from observability.tracing import observe
 
 
 def get_direct_dependents(
@@ -46,6 +47,17 @@ def get_direct_dependents(
     }
 
 
+@observe(
+    "neo4j_impact_traversal",
+    input_fields=(
+        "repo_id",
+        "service_name",
+        "manifest",
+        "max_hops",
+        "additional_manifests"
+    ),
+    capture_outputs=True
+)
 def get_affected_services(
     driver,
     repo_id: str,
@@ -144,6 +156,11 @@ def get_affected_services(
     }
 
 
+@observe(
+    "neo4j_rpc_retrieval",
+    input_fields=("repo_id", "qualified_name"),
+    capture_outputs=True
+)
 def get_rpc_callers(
     driver,
     repo_id: str,
@@ -192,6 +209,11 @@ def get_rpc_callers(
     }
 
 
+@observe(
+    "neo4j_kafka_retrieval",
+    input_fields=("repo_id", "topic_name", "manifest"),
+    capture_outputs=True
+)
 def get_kafka_topic_participants(
     driver,
     repo_id: str,

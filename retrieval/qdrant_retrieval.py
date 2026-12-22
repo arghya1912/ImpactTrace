@@ -2,6 +2,8 @@ import json
 
 import numpy as np
 from qdrant_client import models
+from observability.tracing import observe
+
 
 from vector_store.qdrant_db import (
     COLLECTION_NAME,
@@ -81,6 +83,11 @@ def format_results(points):
     ]
 
 
+@observe(
+    "qdrant_dense_retrieval",
+    input_fields=("service_ids", "top_k"),
+    capture_outputs=True
+)
 def search_qdrant_dense(
     client,
     query_vector,
@@ -182,6 +189,11 @@ def search_qdrant_hybrid(
     )
 
 
+@observe(
+    "qdrant_service_aware_retrieval",
+    input_fields=("service_ids", "top_k"),
+    capture_outputs=True
+)
 def search_qdrant_dense_service_aware(
     client,
     query_vector,

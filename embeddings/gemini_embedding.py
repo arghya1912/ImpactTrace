@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from observability.tracing import observe
 
 
 MODEL_NAME = "gemini-embedding-2"
@@ -178,6 +179,11 @@ def embed_with_retry(client, texts, max_attempts=4):
             time.sleep(wait_time)
 
 
+@observe(
+    "gemini_query_embedding",
+    input_fields=("query",),
+    capture_outputs=False
+)
 def encode_gemini_query(client, query):
 
     text = f"task: search result | query: {query.strip()}"

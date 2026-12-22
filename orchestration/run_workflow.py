@@ -1,6 +1,9 @@
 import sys
 import json
 
+from dotenv import load_dotenv
+load_dotenv()
+
 from pathlib import Path
 from time import perf_counter
 
@@ -68,9 +71,18 @@ def main():
 
             start = perf_counter()
 
-            state = workflow.invoke({
-                "question": question
-            })
+            state = workflow.invoke(
+                {
+                    "question": question
+                },
+                config={
+                    "run_name": "ImpactTrace",
+                    "tags": [
+                        "impacttrace",
+                        "development"
+                    ]
+                }
+            )
 
             elapsed = perf_counter() - start
 

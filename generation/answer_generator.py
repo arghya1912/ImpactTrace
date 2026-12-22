@@ -3,6 +3,7 @@ import json
 
 from google.genai import types
 from pydantic import BaseModel
+from observability.tracing import observe
 
 from generation.evidence_builder import (
     build_evidence_catalog
@@ -41,6 +42,11 @@ Rules:
 """
 
 
+@observe(
+    "grounded_answer_generation",
+    input_fields=("retrieval_result",),
+    capture_outputs=True
+)
 def generate_grounded_answer(
     client,
     retrieval_result
