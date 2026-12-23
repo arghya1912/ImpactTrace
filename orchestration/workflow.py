@@ -1,6 +1,14 @@
-from typing import TypedDict
+from langgraph.graph import (
+    StateGraph,
+    MessagesState,
+    START,
+    END
+)
 
-from langgraph.graph import StateGraph, START, END
+from langchain_core.messages import (
+    HumanMessage,
+    AIMessage
+)
 
 from orchestration.query_router import route_question
 
@@ -31,12 +39,12 @@ from generation.answer_generator import (
 )
 
 
-class ImpactTraceState(TypedDict, total=False):
+class ImpactTraceState(MessagesState, total=False):
     question: str
+    resolved_question: str
     decision: dict
     retrieval_result: dict
     result: dict
-
 
 def build_workflow(
     graph_driver,
@@ -44,24 +52,53 @@ def build_workflow(
     gemini_client,
     registry,
     index_manifest,
-    repo_id
+    repo_id,
+    checkpointer=None
 ):
     base_manifest = "compose.yaml"
     additional_manifests = ["compose.full.yaml"]
 
     def route_node(state):
+
         print("[LangGraph] Routing question...")
+
+        recent_messages = state.get("messages", [])[-6:]
+
+        conversation_history = [
+            {
+                "role": (
+                    "user"
+                    if message.type == "human"
+                    else "assistant"
+                ),
+                "content": message.content
+            }
+            for message in recent_messages
+            if message.type in ("human", "ai")
+        ]
 
         decision = route_question(
             gemini_client,
             state["question"],
-            registry
+            registry,
+            conversation_history=conversation_history
+        )
+
+        resolved_question = (
+            decision.standalone_question.strip()
+            or state["question"]
         )
 
         print("[LangGraph] Selected route:", decision.route)
+        print("[LangGraph] Resolved question:", resolved_question)
 
         return {
-            "decision": decision.model_dump()
+            "decision": decision.model_dump(),
+            "resolved_question": resolved_question,
+
+            # Clear transient state from the previous turn.
+            "retrieval_result": {},
+            "result": {}
         }
 
     def documents_node(state):
@@ -69,7 +106,7 @@ def build_workflow(
 
         query_vector = encode_gemini_query(
             gemini_client,
-            state["question"]
+            state["resolved_question"]
         )
 
         candidates = search_qdrant_dense(
@@ -87,7 +124,7 @@ def build_workflow(
 
         return {
             "retrieval_result": {
-                "query": state["question"],
+                "query": state["resolved_question"],
                 "document_evidence": documents
             }
         }
@@ -108,7 +145,7 @@ def build_workflow(
 
         return {
             "retrieval_result": {
-                "query": state["question"],
+                "query": state["resolved_question"],
                 "graph_evidence": graph,
                 "document_evidence": []
             }
@@ -128,7 +165,7 @@ def build_workflow(
             service_name=decision["entity"],
             deployment_manifest=base_manifest,
             additional_manifests=additional_manifests,
-            query=state["question"],
+            query=state["resolved_question"],
             max_hops=decision["max_hops"],
             top_k=5
         )
@@ -151,7 +188,7 @@ def build_workflow(
             gemini_client=gemini_client,
             index_manifest=index_manifest,
             repo_id=repo_id,
-            query=state["question"],
+            query=state["resolved_question"],
             relationship_type=decision["route"],
             entity_name=decision["entity"],
             deployment_manifest=(
@@ -210,6 +247,31 @@ def build_workflow(
             }
         }
 
+    def record_turn_node(state):
+
+        result = state["result"]
+        answer_data = result["answer"]
+
+        parts = [
+            claim["text"]
+            for claim in answer_data["claims"]
+        ]
+
+        parts.extend(answer_data["limitations"])
+
+        answer_text = "\n".join(parts)
+
+        return {
+            "messages": [
+                HumanMessage(
+                    content=state["question"]
+                ),
+                AIMessage(
+                    content=answer_text
+                )
+            ]
+        }
+
     builder = StateGraph(ImpactTraceState)
 
     builder.add_node("route", route_node)
@@ -219,6 +281,11 @@ def build_workflow(
     builder.add_node("retrieve_relationships", relationships_node)
     builder.add_node("generate_answer", answer_node)
     builder.add_node("clarify", clarify_node)
+    builder.add_node("record_turn", record_turn_node)
+
+    builder.add_edge("generate_answer", "record_turn")
+    builder.add_edge("clarify", "record_turn")
+    builder.add_edge("record_turn", END)
 
     builder.add_edge(START, "route")
 
@@ -248,4 +315,6 @@ def build_workflow(
     builder.add_edge("generate_answer", END)
     builder.add_edge("clarify", END)
 
-    return builder.compile()
+    return builder.compile(
+        checkpointer=checkpointer
+    )

@@ -1,6 +1,9 @@
 import sys
 import json
+import argparse
+from uuid import uuid4
 
+from memory.checkpoint_db import open_checkpointer
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -33,10 +36,28 @@ from orchestration.workflow import (
 
 def main():
 
-    if len(sys.argv) < 2:
-        raise ValueError("Please provide a question")
+    parser = argparse.ArgumentParser()
 
-    question = " ".join(sys.argv[1:])
+    parser.add_argument(
+        "question",
+        nargs="+"
+    )
+
+    parser.add_argument(
+        "--thread-id",
+        default=None
+    )
+
+    args = parser.parse_args()
+
+    question = " ".join(args.question)
+
+    thread_id = (
+        args.thread_id
+        or str(uuid4())
+    )
+
+    print("Conversation thread:", thread_id)
 
     commit = get_commit(
         Path("data/repositories/opentelemetry-demo")
@@ -53,7 +74,10 @@ def main():
     qdrant_client = get_qdrant_client()
 
     try:
-        with get_driver() as driver:
+        with (
+            get_driver() as driver,
+            open_checkpointer() as checkpointer
+        ):
 
             registry = load_entity_registry(
                 driver,
@@ -66,16 +90,24 @@ def main():
                 gemini_client=gemini_client,
                 registry=registry,
                 index_manifest=manifest,
-                repo_id=repo_id
+                repo_id=repo_id,
+                checkpointer=checkpointer
             )
 
             start = perf_counter()
 
             state = workflow.invoke(
                 {
-                    "question": question
+                    "question": question,
+                    "resolved_question": question,
+                    "decision": {},
+                    "retrieval_result": {},
+                    "result": {}
                 },
                 config={
+                    "configurable": {
+                        "thread_id": thread_id
+                    },
                     "run_name": "ImpactTrace",
                     "tags": [
                         "impacttrace",
@@ -122,6 +154,19 @@ def main():
                 "\nTotal workflow latency:",
                 round(elapsed, 3),
                 "seconds"
+            )
+
+            print("\nConversation history:")
+
+            for message in state["messages"]:
+
+                print(
+                    f"{message.type}: {message.content}"
+                )
+
+            print(
+                "\nStored messages:",
+                len(state["messages"])
             )
 
     finally:
