@@ -38,6 +38,17 @@ from generation.answer_generator import (
     generate_grounded_answer
 )
 
+from agent_tools.retrieval_tools import (
+    ImpactTraceToolbox
+)
+
+from agent_tools.tool_planner import (
+    plan_tool_calls
+)
+
+from generation.evidence_builder import (
+    build_evidence_catalog
+)
 
 class ImpactTraceState(MessagesState, total=False):
     question: str
@@ -201,15 +212,67 @@ def build_workflow(
             "retrieval_result": result
         }
 
+    def tools_node(state):
+
+        print("[LangGraph] Planning tool calls...")
+
+        question = state["resolved_question"]
+
+        plan = plan_tool_calls(
+            gemini_client,
+            question,
+            registry
+        )
+
+        toolbox = ImpactTraceToolbox(
+            graph_driver=graph_driver,
+            registry=registry,
+            repo_id=repo_id,
+            qdrant_client=qdrant_client,
+            gemini_client=gemini_client,
+            index_manifest=index_manifest
+        )
+
+        graph_results = []
+        documents = []
+
+        for call in plan:
+
+            name = call["name"]
+            arguments = call["arguments"]
+
+            print("[LangGraph] Executing tool:", name)
+
+            execution = toolbox.execute(
+                name,
+                arguments
+            )
+
+            result = execution["result"]
+
+            if name == "search_documentation":
+
+                documents.extend(result)
+
+            else:
+
+                graph_results.append(result)
+
+        return {
+            "retrieval_result": {
+                "query": question,
+                "tool_plan": plan,
+                "graph_evidence": graph_results,
+                "document_evidence": documents
+            }
+        }
+    
     def answer_node(state):
         print("[LangGraph] Generating grounded answer...")
 
         retrieval_result = state["retrieval_result"]
 
-        if (
-            not retrieval_result.get("graph_evidence")
-            and not retrieval_result.get("document_evidence")
-        ):
+        if not build_evidence_catalog(retrieval_result):
             return {
                 "result": {
                     "answer": {
@@ -282,6 +345,7 @@ def build_workflow(
     builder.add_node("generate_answer", answer_node)
     builder.add_node("clarify", clarify_node)
     builder.add_node("record_turn", record_turn_node)
+    builder.add_node("retrieve_tools",tools_node)
 
     builder.add_edge("generate_answer", "record_turn")
     builder.add_edge("clarify", "record_turn")
@@ -298,6 +362,7 @@ def build_workflow(
             "impact": "retrieve_impact",
             "rpc": "retrieve_relationships",
             "kafka": "retrieve_relationships",
+            "tools": "retrieve_tools",
             "clarify": "clarify"
         }
     )
@@ -306,7 +371,8 @@ def build_workflow(
         "retrieve_documents",
         "retrieve_dependencies",
         "retrieve_impact",
-        "retrieve_relationships"
+        "retrieve_relationships",
+        "retrieve_tools"
     ]
 
     for node in retrieval_nodes:

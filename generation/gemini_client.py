@@ -1,4 +1,5 @@
 import os
+import json
 
 from time import perf_counter
 from google.genai import types
@@ -90,13 +91,40 @@ def generate_content_traced(
                 flush=True
             )
 
+        function_calls = response.function_calls or []
+
+        assistant_message = {
+            "role": "assistant",
+            "content": (
+                ""
+                if function_calls
+                else response.text or ""
+            )
+        }
+
+        if function_calls:
+
+            assistant_message["tool_calls"] = [
+                {
+                    "id": (
+                        getattr(call, "id", None)
+                        or f"call_{i}"
+                    ),
+                    "type": "function",
+                    "function": {
+                        "name": call.name,
+                        "arguments": json.dumps(
+                            call.args or {}
+                        )
+                    }
+                }
+                for i, call in enumerate(function_calls)
+            ]
+
         outputs = {
             "choices": [
                 {
-                    "message": {
-                        "role": "assistant",
-                        "content": response.text or ""
-                    }
+                    "message": assistant_message
                 }
             ]
         }
