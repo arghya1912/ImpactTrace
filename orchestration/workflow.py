@@ -50,6 +50,12 @@ from generation.evidence_builder import (
     build_evidence_catalog
 )
 
+from mcp_server.client import retrieve_via_mcp
+
+from mcp_server.authorization import (
+    get_allowed_tools
+)
+
 class ImpactTraceState(MessagesState, total=False):
     question: str
     resolved_question: str
@@ -64,10 +70,35 @@ def build_workflow(
     registry,
     index_manifest,
     repo_id,
-    checkpointer=None
+    checkpointer=None,
+    role="guest"
 ):
     base_manifest = "compose.yaml"
     additional_manifests = ["compose.full.yaml"]
+    allowed_tools = get_allowed_tools(role)
+
+    route_permissions = {
+        "documents": {
+            "search_documentation"
+        },
+        "dependencies": {
+            "analyze_service_impact"
+        },
+        "impact": {
+            "analyze_service_impact",
+            "search_documentation"
+        },
+        "rpc": {
+            "find_rpc_callers",
+            "search_documentation"
+        },
+        "kafka": {
+            "find_kafka_participants",
+            "search_documentation"
+        },
+        "tools": set(),
+        "clarify": set()
+    }
 
     def route_node(state):
 
@@ -94,6 +125,23 @@ def build_workflow(
             registry,
             conversation_history=conversation_history
         )
+
+        required_tools = route_permissions[decision.route]
+
+        if not required_tools.issubset(allowed_tools):
+
+            decision = decision.model_copy(
+                update={
+                    "route": "clarify",
+                    "entity": "",
+                    "manifest": "",
+                    "clarification": (
+                        f"The role '{role}' is not "
+                        "authorized to perform the "
+                        "requested retrieval operation."
+                    )
+                }
+            )
 
         resolved_question = (
             decision.standalone_question.strip()
@@ -214,57 +262,17 @@ def build_workflow(
 
     def tools_node(state):
 
-        print("[LangGraph] Planning tool calls...")
+        print("[LangGraph] Retrieving through MCP...")
 
-        question = state["resolved_question"]
-
-        plan = plan_tool_calls(
-            gemini_client,
-            question,
-            registry
-        )
-
-        toolbox = ImpactTraceToolbox(
-            graph_driver=graph_driver,
-            registry=registry,
-            repo_id=repo_id,
-            qdrant_client=qdrant_client,
+        result = retrieve_via_mcp(
             gemini_client=gemini_client,
-            index_manifest=index_manifest
+            question=state["resolved_question"],
+            registry=registry,
+            role=role
         )
-
-        graph_results = []
-        documents = []
-
-        for call in plan:
-
-            name = call["name"]
-            arguments = call["arguments"]
-
-            print("[LangGraph] Executing tool:", name)
-
-            execution = toolbox.execute(
-                name,
-                arguments
-            )
-
-            result = execution["result"]
-
-            if name == "search_documentation":
-
-                documents.extend(result)
-
-            else:
-
-                graph_results.append(result)
 
         return {
-            "retrieval_result": {
-                "query": question,
-                "tool_plan": plan,
-                "graph_evidence": graph_results,
-                "document_evidence": documents
-            }
+            "retrieval_result": result
         }
     
     def answer_node(state):

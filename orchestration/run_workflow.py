@@ -1,6 +1,7 @@
 import sys
 import json
 import argparse
+import os
 from uuid import uuid4
 
 from memory.checkpoint_db import open_checkpointer
@@ -84,6 +85,13 @@ def main():
                 repo_id
             )
 
+            role = os.getenv(
+                "IMPACTTRACE_MCP_ROLE",
+                "guest"
+            )
+
+            print("Active role:", role)
+
             workflow = build_workflow(
                 graph_driver=driver,
                 qdrant_client=qdrant_client,
@@ -91,7 +99,8 @@ def main():
                 registry=registry,
                 index_manifest=manifest,
                 repo_id=repo_id,
-                checkpointer=checkpointer
+                checkpointer=checkpointer,
+                role=role
             )
 
             start = perf_counter()
@@ -106,7 +115,7 @@ def main():
                 },
                 config={
                     "configurable": {
-                        "thread_id": thread_id
+                        "thread_id": f"{role}:{thread_id}"
                     },
                     "run_name": "ImpactTrace",
                     "tags": [

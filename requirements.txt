@@ -6,3 +6,4 @@ python-dotenv==1.2.4
 pytz==2026.6
 PyYAML==6.0.5
 typing_extensions==4.16.0
+mcp>=2,<3
