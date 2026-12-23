@@ -1,0 +1,212 @@
+{
+  "summary": {
+    "attempted": 2,
+    "completed": 2,
+    "failed": 0,
+    "route_correct": {
+      "mean": 1.0,
+      "evaluated_cases": 2
+    },
+    "routing_arguments_correct": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "evidence_coverage": {
+      "mean": 1.0,
+      "evaluated_cases": 2
+    },
+    "citation_coverage": {
+      "mean": 1.0,
+      "evaluated_cases": 2
+    },
+    "citation_integrity": {
+      "mean": 1.0,
+      "evaluated_cases": 2
+    },
+    "tool_selection_correct": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "abstention_correct": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "latency_seconds": {
+      "mean": 116.874,
+      "evaluated_cases": 2
+    }
+  },
+  "cases": [
+    {
+      "case_id": "doc_checkout",
+      "route_correct": true,
+      "routing_arguments_correct": null,
+      "evidence_coverage": 1.0,
+      "citation_coverage": 1.0,
+      "citation_integrity": true,
+      "tool_selection_correct": null,
+      "abstention_correct": null,
+      "latency_seconds": 223.148,
+      "decision": {
+        "route": "documents",
+        "entity": "",
+        "manifest": "",
+        "max_hops": 2,
+        "clarification": "",
+        "standalone_question": "How can checkout create a custom tracing span?"
+      },
+      "tool_plan": [],
+      "result": {
+        "answer": {
+          "claims": [
+            {
+              "text": "The checkout service gets a tracer from the global tracer provider by calling otel.Tracer(\"checkout\").",
+              "evidence_ids": [
+                "D1"
+              ]
+            },
+            {
+              "text": "Custom spans are created using tracer.Start with the context and span name, followed by defer span.End().",
+              "evidence_ids": [
+                "D1"
+              ]
+            }
+          ],
+          "limitations": []
+        },
+        "evidence": [
+          {
+            "id": "D1",
+            "kind": "document",
+            "chunk_id": "ae4dc150-d9d4-53b9-8216-be6c08203d3a",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/services/checkout.md#L61-L80",
+            "content": "Service: checkout\nSection: Traces > Creating spans with the OpenTelemetry API\n\nInstrumenting with `otelc` doesn't prevent you from creating your own spans. The\nservice gets a tracer from the global tracer provider, which `otelc` sets up\nwhen the process starts.\n\n```go\ntracer = otel.Tracer(\"checkout\")\n```\n\nSpans are then created with `tracer.Start`. This is how the service creates the\n`prepareOrderItemsAndShippingQuoteFromCart` span and the Kafka producer span:\n\n```go\nctx, span := tracer.Start(ctx, \"prepareOrderItemsAndShippingQuoteFromCart\")\ndefer span.End()\n```\n\nThe Kafka producer is not instrumented by `otelc`. The service creates the\nproducer span and injects the trace context in the Kafka message headers itself,\nusing the global propagator.\n\n"
+          },
+          {
+            "id": "D2",
+            "kind": "document",
+            "chunk_id": "7673a536-3650-5e5f-bb71-b039e7af5014",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/services/checkout.md#L83-L102",
+            "content": "Service: checkout\nSection: Traces > Add attributes to spans\n\nWithin the execution of instrumented code you can get the current span from\ncontext.\n\n```go\nspan := trace.SpanFromContext(ctx)\n```\n\nAdding attributes to a span is accomplished using `SetAttributes` on the span\nobject. In the `PlaceOrder` function several attributes are added to the span.\n\n```go\nspan.SetAttributes(\n    attribute.String(\"demo.order.id\", orderID.String()),\n    attribute.Float64(\"demo.shipping.amount\", shippingCostFloat),\n    attribute.Float64(\"demo.order.amount\", totalPriceFloat),\n    attribute.Int(\"demo.order.items.count\", len(prep.orderItems)),\n    shippingTrackingAttribute,\n)\n```\n\n"
+          },
+          {
+            "id": "D3",
+            "kind": "document",
+            "chunk_id": "e76d3291-efde-5679-bdde-64a63d733018",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/telemetry-features/manual-span-attributes.md#L33-L50",
+            "content": "Service: Workspace-level documentation\nSection: Checkout\n\n| Name                                   | Type    | Description                                                     |\n| -------------------------------------- | ------- | --------------------------------------------------------------- |\n| `demo.cart.items.count`                | number  | Total number of items in cart                                   |\n| `demo.order.amount`                    | number  | Order amount                                                    |\n| `demo.order.id`                        | string  | Order ID                                                        |\n| `demo.order.items.count`               | number  | Number of unique items in order                                 |\n| `user_agent.synthetic.type`            | string  | Category of synthetic traffic, such as `test`                   |\n| `demo.payment.card_cvv`                | number  | Card CVV, only when the `emitRawPii` feature flag is enabled    |\n| `demo.payment.card_number`             | string  | Card number, only when the `emitRawPii` feature flag is enabled |\n| `demo.payment.transaction.id`          | string  | Payment transaction ID                                          |\n| `demo.shipping.amount`                 | number  | Shipping amount                                                 |\n| `demo.shipping.tracking.id`            | string  | Shipping tracking ID                                            |\n| `demo.user_context.selected_currency`  | string  | User currency                                                   |\n| `messaging.kafka.producer.duration_ms` | number  | Time to get the Kafka producer acknowledgement, in milliseconds |\n| `messaging.kafka.producer.success`     | boolean | Whether the message was successfully written to Kafka           |\n| `user.email`                           | string  | User email, only when the `emitRawPii` feature flag is enabled  |\n| `user.id`                              | string  | User ID                                                         |\n\n"
+          },
+          {
+            "id": "D4",
+            "kind": "document",
+            "chunk_id": "98cdc4a8-a5d2-55a9-9ef5-d978ce977a29",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/services/checkout.md#L105-L121",
+            "content": "Service: checkout\nSection: Traces > Add span events\n\nAdding span events is accomplished using `AddEvent` on the span object. In the\n`PlaceOrder` function several span events are added. Some events have additional\nattributes, others do not.\n\nAdding a span event without attributes:\n\n```go\nspan.AddEvent(\"prepared\")\n```\n\nAdding a span event with additional attributes:\n\n```go\nspan.AddEvent(\"charged\",\n    trace.WithAttributes(attribute.String(\"demo.payment.transaction.id\", txID)))\n```\n\n"
+          },
+          {
+            "id": "D5",
+            "kind": "document",
+            "chunk_id": "0bcd4368-a41f-535a-af6b-a72c9af0c73b",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/services/quote.md#L43-L55",
+            "content": "Service: quote\nSection: Traces > Manually creating spans\n\nCreating a span manually can be done via a `Tracer`. The span will be default be\na child of the active span in the current execution context:\n\n```php\n$span = Globals::tracerProvider()\n    ->getTracer('manual-instrumentation')\n    ->spanBuilder('calculate-quote')\n    ->setSpanKind(SpanKind::KIND_INTERNAL)\n    ->startSpan();\n/* calculate quote */\n$span->end();\n```\n\n"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "doc_recommendation",
+      "route_correct": true,
+      "routing_arguments_correct": null,
+      "evidence_coverage": 1.0,
+      "citation_coverage": 1.0,
+      "citation_integrity": true,
+      "tool_selection_correct": null,
+      "abstention_correct": null,
+      "latency_seconds": 10.6,
+      "decision": {
+        "route": "documents",
+        "entity": "",
+        "manifest": "",
+        "max_hops": 2,
+        "clarification": "",
+        "standalone_question": "How can I investigate problems in the recommendation cache scenario?"
+      },
+      "tool_plan": [],
+      "result": {
+        "answer": {
+          "claims": [
+            {
+              "text": "To set up the scenario, deploy the demo application, enable the recommendationCacheFailure feature flag, and let the application run for about 10 minutes to populate data.",
+              "evidence_ids": [
+                "D2"
+              ]
+            },
+            {
+              "text": "Initial diagnosis can start using a metrics dashboard in Grafana to monitor charts such as Recommendation Service CPU/Memory, Service Latency, and Error Rate.",
+              "evidence_ids": [
+                "D3"
+              ]
+            },
+            {
+              "text": "Jaeger can be used to search for traces, filter for requests to the recommendation service, sort by latency, and inspect trace waterfall views.",
+              "evidence_ids": [
+                "D3",
+                "D5"
+              ]
+            },
+            {
+              "text": "In the waterfall view, you can check if the app.cache_hit attribute is false and if the app.products.count value is extremely high.",
+              "evidence_ids": [
+                "D1"
+              ]
+            },
+            {
+              "text": "In the search UI, you can select recommendation in the Service dropdown and search for app.cache_hit=true versus app.cache_hit=false to compare request latencies.",
+              "evidence_ids": [
+                "D1"
+              ]
+            }
+          ],
+          "limitations": []
+        },
+        "evidence": [
+          {
+            "id": "D1",
+            "kind": "document",
+            "chunk_id": "ec4522f7-5c1f-5581-8c32-c417716680d2",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/feature-flags/recommendation-cache/index.md#L71-L83",
+            "content": "Service: Workspace-level documentation\nSection: Confirming the Diagnosis\n\nWe can see in our waterfall view that the `app.cache_hit` attribute is set to\nfalse, and that the `app.products.count` value is extremely high.\n\nReturning to the search UI, select `recommendation` in the Service dropdown, and\nsearch for `app.cache_hit=true` in the Tags box. Notice that requests tend to be\nfaster when the cache is hit. Now search for `app.cache_hit=false` and compare\nthe latency. You should notice some changes in the visualization at the top of\nthe trace list.\n\nNow, since this is a contrived scenario, we know where to find the underlying\nbug in our code. However, in a real-world scenario, we may need to perform\nfurther searching to find out what's going on in our code, or the interactions\nbetween services that cause it.\n"
+          },
+          {
+            "id": "D2",
+            "kind": "document",
+            "chunk_id": "aa3e052b-5dca-5e24-af91-a2189801618b",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/feature-flags/recommendation-cache/index.md#L16-L19",
+            "content": "Service: Workspace-level documentation\nSection: Setup\n\nTo run this scenario, you will need to deploy the demo application and enable\nthe `recommendationCacheFailure` feature flag. Let the application run for about\n10 minutes or so after enabling the feature flag to allow for data to populate.\n\n"
+          },
+          {
+            "id": "D3",
+            "kind": "document",
+            "chunk_id": "2c122210-de67-581f-a2b0-47f8f77e3b8f",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/feature-flags/recommendation-cache/index.md#L22-L59",
+            "content": "Service: Workspace-level documentation\nSection: Diagnosis\n\nThe first step in diagnosing a problem is to determine that a problem exists.\nOften the first stop will be a metrics dashboard provided by a tool such as\nGrafana.\n\nA [demo dashboard folder](http://localhost:8080/grafana/dashboards) should exist\nafter launching the demo with two dashboards; One is to monitor your\nOpenTelemetry Collector, and the other contains several queries and charts to\nanalyze latency and request rate from each service.\n\n![Grafana dashboard](grafana-dashboard.png)\n\nThis dashboard will contain a number of charts, but a few should appear\ninteresting:\n\n- Recommendation Service (CPU% and Memory)\n- Service Latency (from SpanMetrics)\n- Error Rate\n\nRecommendation Service charts are generated from OpenTelemetry Metrics exported\nto Prometheus, while the Service Latency and Error Rate charts are generated\nthrough the OpenTelemetry Collector Span Metrics processor.\n\nFrom our dashboard, we can see that there seems to be anomalous behavior in the\nrecommendation service -- spiky CPU utilization, as well as long tail latency in\nour p95, 99, and 99.9 histograms. We can also see that there are intermittent\nspikes in the memory utilization of this service.\n\nWe know that we're emitting trace data from our application as well, so let's\nthink about another way that we'd be able to determine that a problem exists.\n\n![Jaeger](jaeger.png)\n\nJaeger allows us to search for traces and display the end-to-end latency of an\nentire request with visibility into each individual part of the overall request.\nPerhaps we noticed an increase in tail latency on our frontend requests. Jaeger\nallows us to then search and filter our traces to include only those that\ninclude requests to the recommendation service.\n\n"
+          },
+          {
+            "id": "D4",
+            "kind": "document",
+            "chunk_id": "f5e5ad2f-aacc-582b-9466-2dde84a40fe1",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/feature-flags/_index.md#L62-L65",
+            "content": "Service: Workspace-level documentation\nSection: Guided Debugging Scenario\n\nThe `recommendationCacheFailure` scenario has a\n[dedicated walkthrough document](recommendation-cache/) to help understand how\nyou can debug memory leaks with OpenTelemetry.\n\n"
+          },
+          {
+            "id": "D5",
+            "kind": "document",
+            "chunk_id": "caccda92-4d95-56bd-bd8c-38871c29a67e",
+            "source_url": "https://github.com/open-telemetry/opentelemetry.io/blob/8b4fc4b0fbc1d322b668ec065c515299abdd54cd/content/en/docs/demo/feature-flags/recommendation-cache/index.md#L60-L68",
+            "content": "Service: Workspace-level documentation\nSection: Diagnosis\n\nBy sorting by latency, we're able to quickly find specific traces that took a\nlong time. Clicking on a trace in the right panel, we're able to view the\nwaterfall view.\n\n![Jaeger waterfall](jaeger-waterfall.png)\n\nWe can see that the recommendation service is taking a long time to complete its\nwork, and viewing the details allows us to get a better idea of what's going on.\n\n"
+          }
+        ]
+      }
+    }
+  ]
+}

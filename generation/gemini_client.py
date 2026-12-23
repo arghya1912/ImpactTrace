@@ -4,7 +4,9 @@ import json
 from time import perf_counter
 from google.genai import types
 from langsmith import trace
-
+from generation.retry_policy import (
+    call_with_retry
+)
 
 def generate_content_traced(
     client,
@@ -65,10 +67,18 @@ def generate_content_traced(
 
         try:
 
-            response = client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=config
+            response = call_with_retry(
+                lambda: client.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config=config
+                ),
+                stage=stage,
+                max_attempts=(
+                    1 if diagnostic_mode else 3
+                ),
+                max_wait_seconds=8,
+                retry_budget_seconds=45
             )
 
         except Exception as exc:

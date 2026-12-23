@@ -1,0 +1,74 @@
+{
+  "summary": {
+    "attempted": 2,
+    "completed": 1,
+    "failed": 1,
+    "route_correct": {
+      "mean": 1.0,
+      "evaluated_cases": 1
+    },
+    "routing_arguments_correct": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "evidence_coverage": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "citation_coverage": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "citation_integrity": {
+      "mean": 1.0,
+      "evaluated_cases": 1
+    },
+    "tool_selection_correct": {
+      "mean": null,
+      "evaluated_cases": 0
+    },
+    "abstention_correct": {
+      "mean": 1.0,
+      "evaluated_cases": 1
+    },
+    "latency_seconds": {
+      "mean": 0.005,
+      "evaluated_cases": 1
+    }
+  },
+  "cases": [
+    {
+      "case_id": "multi_graph_document",
+      "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+    },
+    {
+      "case_id": "unauthorized_guest",
+      "route_correct": true,
+      "routing_arguments_correct": null,
+      "evidence_coverage": null,
+      "citation_coverage": null,
+      "citation_integrity": true,
+      "tool_selection_correct": null,
+      "abstention_correct": true,
+      "latency_seconds": 0.005,
+      "decision": {
+        "route": "clarify",
+        "entity": "",
+        "manifest": "",
+        "max_hops": 2,
+        "clarification": "The role 'guest' is not authorized to perform the requested retrieval operation.",
+        "standalone_question": "What could be affected if the payment API changes?"
+      },
+      "tool_plan": [],
+      "result": {
+        "answer": {
+          "claims": [],
+          "limitations": [
+            "The role 'guest' is not authorized to perform the requested retrieval operation."
+          ]
+        },
+        "evidence": []
+      }
+    }
+  ]
+}

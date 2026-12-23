@@ -313,6 +313,7 @@ def main():
                 print(f"\nEvaluating: {case['id']}")
                 print("Question:", case["question"])
 
+                case_started = perf_counter()
                 try:
 
                     report = evaluate_case(
@@ -324,7 +325,12 @@ def main():
 
                     report = {
                         "case_id": case["id"],
-                        "error": str(error)
+                        "error_type": type(error).__name__,
+                        "error": str(error),
+                        "latency_seconds": round(
+                            perf_counter() - case_started,
+                            3
+                        )
                     }
 
                 results.append(report)

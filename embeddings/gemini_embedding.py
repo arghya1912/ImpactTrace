@@ -2,17 +2,16 @@ import os
 import numpy as np
 import hashlib
 import json
-import re
-import time
 import tempfile
 
-from google.genai import errors
 from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from observability.tracing import observe
-
+from generation.retry_policy import (
+    call_with_retry
+)
 
 MODEL_NAME = "gemini-embedding-2"
 DIMENSIONS = 768
@@ -141,44 +140,22 @@ def generate_gemini_embeddings(
     return vectors
 
 
-def embed_with_retry(client, texts, max_attempts=4):
+def embed_with_retry(
+    client,
+    texts,
+    max_attempts=4
+):
 
-    for attempt in range(max_attempts):
-
-        try:
-
-            return embed_gemini_texts(client, texts)
-
-        except errors.ClientError as error:
-
-            message = str(error)
-
-            # Retry only temporary per-minute rate limits
-            if (
-                error.code != 429
-                or "per minute" not in message.lower()
-                or attempt == max_attempts - 1
-            ):
-                raise
-
-            match = re.search(
-                r"retry in\s+(\d+(?:\.\d+)?)s",
-                message,
-                re.IGNORECASE
-            )
-
-            delay = float(match.group(1)) if match else 60
-
-            # Small safety buffer
-            wait_time = delay + 2
-
-            print(
-                f"Rate limit reached. Retrying in "
-                f"{wait_time:.1f} seconds...",
-                flush=True
-            )
-
-            time.sleep(wait_time)
+    return call_with_retry(
+        lambda: embed_gemini_texts(
+            client,
+            texts
+        ),
+        stage="corpus_embedding",
+        max_attempts=max_attempts,
+        max_wait_seconds=120,
+        retry_budget_seconds=240
+    )
 
 
 @observe(
@@ -247,9 +224,15 @@ def encode_gemini_query(client, query):
         flush=True
     )
 
-    vector = embed_gemini_texts(
-        client,
-        [text]
+    vector = call_with_retry(
+        lambda: embed_gemini_texts(
+            client,
+            [text]
+        ),
+        stage="query_embedding",
+        max_attempts=3,
+        max_wait_seconds=8,
+        retry_budget_seconds=45
     )[0]
 
     # Save atomically to prevent partially written files.
