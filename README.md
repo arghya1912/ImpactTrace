@@ -2,7 +2,7 @@
 
 A graph-enhanced RAG assistant for understanding microservice architectures and analyzing the potential impact of code and API changes. Built using the [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo) and its documentation.
 
-**[Live demo](https://impacttrace.onrender.com/)** — password-protected portfolio deployment. An example LangSmith execution trace is available inside the app.
+**[Live demo](https://impacttrace.onrender.com/)** — deployment. An example LangSmith execution trace is available inside the app.
 
 ## Features
 
@@ -15,19 +15,6 @@ A graph-enhanced RAG assistant for understanding microservice architectures and 
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    UI[Frontend] --> API[FastAPI]
-    API --> LG[LangGraph]
-    LG --> R[Graph-aware retrieval]
-    LG --> MCP[Authorized MCP tools]
-    MCP --> R
-    R --> N[(Neo4j)]
-    R --> Q[(Qdrant)]
-    LG --> G[Gemini]
-    LG --> P[(PostgreSQL)]
-    LG -. Tracing .-> LS[LangSmith]
-```
 
 **Stack:** Python, FastAPI, LangGraph, MCP, Gemini, Neo4j, Qdrant, PostgreSQL (Neon), LangSmith, React, TypeScript, Docker, and Render.
 
