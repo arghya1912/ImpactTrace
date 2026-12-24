@@ -57,6 +57,11 @@ async def protect_request(
     ):
         return await call_next(request)
 
+    public_demo = getattr(request.app.state, "public_demo", None)
+
+    if public_demo is not None:
+        return await public_demo.protect(request, call_next)
+
     expected = request.app.state.demo_auth
 
     # Explicit local development mode.

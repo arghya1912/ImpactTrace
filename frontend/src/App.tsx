@@ -294,8 +294,24 @@ function Workspace({ role }: { role: Role }) {
 
   useEffect(() => {
     const element = scroller.current
-    if (element) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
-  }, [active.id, active.turns.length, pending?.jobId, submittingQuestion])
+
+    if (!element) return
+
+    const hasMessages =
+      active.turns.length > 0 ||
+      pending?.chatId === active.id ||
+      Boolean(submittingQuestion)
+
+    element.scrollTo({
+      top: hasMessages ? element.scrollHeight : 0,
+      behavior: hasMessages ? 'smooth' : 'auto'
+    })
+  }, [
+    active.id,
+    active.turns.length,
+    pending?.jobId,
+    submittingQuestion
+  ])
 
   function newChat() {
     if (busy) return
@@ -372,51 +388,88 @@ function Workspace({ role }: { role: Role }) {
         <div className="topbar-title"><span>Workspace</span><strong title={active.title}>{active.title}</strong></div>
         <div className="topbar-meta"><span className="status-dot" />{busy ? 'Workflow active' : 'Backend connected'}<span className="role-chip">{role}</span></div>
       </header>
-      <div className="deployment-notice" role="note">
+      <aside className="demo-notice">
+        <div className="demo-notice-row">
+          <svg
+            className="demo-notice-icon"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="6" cy="6" r="2.5" />
+            <circle cx="18" cy="6" r="2.5" />
+            <circle cx="6" cy="18" r="2.5" />
+            <path d="M6 8.5v7M18 8.5c0 6-12 4-12 7" />
+          </svg>
 
-      <span
-        className="deployment-notice-icon"
-        aria-hidden="true"
-      >
-        i
-      </span>
-
-      <div className="deployment-notice-content">
-
-        <div className="deployment-notice-title">
-          Free-tier deployment
+          <div>
+            <strong>Indexed codebase: OpenTelemetry Demo</strong>
+            <p>
+              ImpactTrace currently answers questions grounded in
+              the OpenTelemetry Demo repository and its documentation.
+            </p>
+            <a
+              href="https://github.com/open-telemetry/opentelemetry-demo"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Explore source repository ↗
+            </a>
+          </div>
         </div>
 
-        <p>
-          Hosted on Render's free tier. Initial loading
-          and complex queries may take longer.
-          Follow the workflow progress while your
-          answer is prepared.
-        </p>
+        <div className="demo-notice-divider" />
 
-        {SAMPLE_TRACE_URL && (
-          <a
-            href={SAMPLE_TRACE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            View example LangSmith trace ↗
-          </a>
-        )}
+        <div className="demo-notice-row">
+          <span className="demo-info-icon" aria-hidden="true">
+            i
+          </span>
 
-      </div>
+          <div>
+            <strong>Free-tier deployment</strong>
+            <p>
+              Hosted on Render's free tier. Initial loading and
+              complex queries may take longer. Follow the workflow
+              progress while your answer is prepared.
+            </p>
 
-    </div>
+            {SAMPLE_TRACE_URL && (
+              <a
+                href={SAMPLE_TRACE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View example LangSmith trace ↗
+              </a>
+            )}
+          </div>
+        </div>
+      </aside>
       <div className="messages-scroll" ref={scroller}>
         <div className="message-column">
           {!active.turns.length && !pendingText && <section className="welcome">
             <div className="welcome-icon" aria-hidden="true"><i /><i /><i /><i /></div>
-            <h1>Explore your codebase.</h1>
+            <h1>Explore the OpenTelemetry Demo.</h1>
             <p>Ask about service dependencies, implementation details and change impact. Answers include the graph relationships and source documents used.</p>
-            <div className="examples">
-              {examples.map(example => <button key={example.label} type="button" onClick={() => setDraft(example.question)}>
-                <span>{example.label}</span><strong>{example.question}</strong><span className="example-arrow">↗</span>
-              </button>)}
+            <h2 className="examples-heading">Try asking</h2>
+
+            <div className="example-list">
+              {examples.map(example => (
+                <button
+                  key={example.label}
+                  type="button"
+                  onClick={() => setDraft(example.question)}
+                >
+                  <span>{example.question}</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              ))}
             </div>
           </section>}
           {active.turns.map(turn => <div className="turn" key={turn.id}>
@@ -436,7 +489,7 @@ function Workspace({ role }: { role: Role }) {
           <form className="composer" onSubmit={onSubmit}>
             <label className="visually-hidden" htmlFor="chat-question">Question about the codebase</label>
             <textarea id="chat-question" value={draft} onChange={event => setDraft(event.target.value)}
-              maxLength={4000} rows={2} placeholder={busy ? 'Workflow is running…' : 'Ask a question about your codebase…'} disabled={busy}
+              maxLength={4000} rows={2} placeholder={busy ? 'Workflow is running…' : 'Ask a question about the codebase…'} disabled={busy}
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault()

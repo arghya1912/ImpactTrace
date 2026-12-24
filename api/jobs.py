@@ -24,6 +24,7 @@ class JobRecord:
 
     job_id: UUID
     thread_id: UUID
+    owner_id: str | None = None
 
     status: str = "queued"
 
@@ -59,7 +60,7 @@ class JobManager:
 
         self._max_jobs = 50
 
-    def submit(self, body, run):
+    def submit(self, body, run, *, owner_id=None, admit=None):
 
         if not self._execution_lock.acquire(
             blocking=False
@@ -70,12 +71,18 @@ class JobManager:
                 detail="ImpactTrace is busy."
             )
 
-        job = JobRecord(
-            job_id=uuid4(),
-            thread_id=body.thread_id or uuid4()
-        )
-
+        job = None
         try:
+
+            # Reserve quota only once the workflow slot is available.
+            if admit is not None:
+                admit()
+
+            job = JobRecord(
+                job_id=uuid4(),
+                thread_id=body.thread_id or uuid4(),
+                owner_id=owner_id
+            )
 
             with self._guard:
 
@@ -95,8 +102,9 @@ class JobManager:
 
         except Exception:
 
-            with self._guard:
-                self._jobs.pop(job.job_id, None)
+            if job is not None:
+                with self._guard:
+                    self._jobs.pop(job.job_id, None)
 
             self._execution_lock.release()
 
@@ -160,13 +168,13 @@ class JobManager:
 
                 self._execution_lock.release()
 
-    def get(self, job_id):
+    def get(self, job_id, *, owner_id=None):
 
         with self._guard:
 
             job = self._jobs.get(job_id)
 
-            if job is None:
+            if job is None or job.owner_id != owner_id:
 
                 raise HTTPException(
                     status_code=404,

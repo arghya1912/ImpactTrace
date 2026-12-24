@@ -237,6 +237,123 @@ h4 { font-size: 12px; color: #d4dfed; margin: 0 0 11px; }
   text-decoration: underline;
 }
 
+.repository-scope {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #305055;
+}
+
+.repository-scope strong {
+  color: #68d5c0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.repository-scope p {
+  margin: 6px 0;
+  line-height: 1.65;
+}
+
+.repository-scope a {
+  font-size: 13px;
+}
+
+.demo-notice {
+  flex: none;
+  position: static;
+  box-sizing: border-box;
+  width: calc(100% - 36px);
+  max-width: 850px;
+  max-height: 40dvh;
+  overflow-y: auto;
+  margin: 16px auto 0;
+  padding: 16px;
+  background: #192830;
+  border: 1px solid #305055;
+  border-radius: 12px;
+}
+
+.demo-notice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.demo-notice-icon,
+.demo-info-icon {
+  flex-shrink: 0;
+  color: #68d5c0;
+}
+
+.demo-info-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #68d5c0;
+  border-radius: 50%;
+  font-size: 13px;
+}
+
+.demo-notice-row strong {
+  color: #68d5c0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.demo-notice-row p {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.65;
+  margin: 6px 0 10px;
+}
+
+.demo-notice-row a {
+  color: #68d5c0;
+  font-size: 13px;
+}
+
+.demo-notice-divider {
+  height: 1px;
+  background: #305055;
+  margin: 14px 0;
+}
+
+.examples-heading {
+  margin: 26px 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.example-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  background: #19222e;
+  border: 1px solid #2d3c4d;
+  border-radius: 10px;
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+  transition: background .15s, border-color .15s;
+}
+
+.example-list button:hover {
+  background: #202e39;
+  border-color: #578f86;
+}
+
 @media (max-width: 600px) {
   .deployment-notice {
     width: calc(100% - 24px);

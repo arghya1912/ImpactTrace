@@ -55,6 +55,13 @@ from api.auth import (
     protect_request
 )
 
+from api.public_demo import (
+    load_public_demo,
+    request_owner,
+    admit_workflow,
+    checkpoint_id
+)
+
 from fastapi.staticfiles import StaticFiles
 
 logger = logging.getLogger(__name__)
@@ -66,12 +73,13 @@ async def lifespan(app: FastAPI):
     print("[API] Initializing ImpactTrace...", flush=True)
 
     app.state.demo_auth = load_demo_auth()
+    app.state.public_demo = load_public_demo()
 
     print(
         "[API] Authentication:",
-        "disabled"
-        if app.state.demo_auth is None
-        else "enabled"
+        "public demo"
+        if app.state.public_demo is not None
+        else ("disabled" if app.state.demo_auth is None else "enabled")
     )
 
     role = os.getenv(
@@ -87,6 +95,11 @@ async def lifespan(app: FastAPI):
     repo_id = load_repo_id(manifest)
 
     with ExitStack() as stack:
+
+        if app.state.public_demo is not None:
+            quota = app.state.public_demo.quota
+            stack.callback(quota.close)
+            quota.start()
 
         gemini_client = get_gemini_client()
         stack.callback(gemini_client.close)
@@ -174,14 +187,15 @@ def execute_chat(
     body,
     app_state,
     thread_id,
-    on_node=None
+    on_node=None,
+    owner_id=None
 ):
 
     role = app_state.role
     workflow = app_state.workflow
 
-    checkpoint_thread_id = (
-        f"api:{role}:{thread_id}"
+    checkpoint_thread_id = checkpoint_id(
+        role, thread_id, owner_id
     )
 
     config = {
@@ -324,6 +338,7 @@ def chat(body: ChatRequest, request: Request):
 
     app_state = request.app.state
 
+    owner_id = request_owner(request)
     thread_id = body.thread_id or uuid4()
 
     lock = app_state.workflow_lock
@@ -337,10 +352,13 @@ def chat(body: ChatRequest, request: Request):
 
     try:
 
+        admit_workflow(request, owner_id)
+
         return execute_chat(
             body,
             app_state,
-            thread_id
+            thread_id,
+            owner_id=owner_id
         )
 
     finally:
@@ -365,6 +383,7 @@ def submit_job(
 ):
 
     app_state = request.app.state
+    owner_id = request_owner(request)
 
     def run(thread_id, report_node):
 
@@ -372,12 +391,15 @@ def submit_job(
             body,
             app_state,
             thread_id,
-            on_node=report_node
+            on_node=report_node,
+            owner_id=owner_id
         )
 
     return app_state.jobs.submit(
         body,
-        run
+        run,
+        owner_id=owner_id,
+        admit=lambda: admit_workflow(request, owner_id)
     )
 
 
@@ -395,7 +417,9 @@ def get_job(
     request: Request
 ):
 
-    return request.app.state.jobs.get(job_id)
+    return request.app.state.jobs.get(
+        job_id, owner_id=request_owner(request)
+    )
 
 
 FRONTEND_DIST = (
