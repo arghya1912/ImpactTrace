@@ -168,6 +168,38 @@ h4 { font-size: 12px; color: #d4dfed; margin: 0 0 11px; }
   .composer { padding: 8px; }
   .composer-footer { font-size: 9px; }
   .evidence-mark { display: none; }
+  .deployment-notice {
+    flex-shrink: 0;
+    margin: 12px 24px;
+    padding: 12px 16px;
+    border: 1px solid rgba(107, 221, 200, 0.18);
+    border-radius: 10px;
+    background: rgba(107, 221, 200, 0.045);
+    color: #aabaca;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+
+  .deployment-notice-title {
+    color: #6bddc8;
+    font-weight: 600;
+  }
+
+  .deployment-notice p {
+    margin: 4px 0;
+  }
+
+  .deployment-notice a {
+    display: inline-block;
+    margin-top: 4px;
+    color: #6bddc8;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .deployment-notice a:hover {
+    text-decoration: underline;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
