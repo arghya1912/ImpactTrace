@@ -12,6 +12,8 @@ from mcp_server.authorization import (
 from pydantic import Field
 from mcp.server import MCPServer
 
+from runtime_metadata import load_repo_id
+
 
 def build_server(toolbox, role):
 
@@ -130,7 +132,7 @@ def main():
             from dotenv import load_dotenv
 
             from graph.graph_db import get_driver
-            from graph.graph_ingestion import get_commit
+            from runtime_metadata import load_repo_id
 
             from embeddings.gemini_embedding import (
                 get_gemini_client
@@ -163,15 +165,9 @@ def main():
 
             print("[MCP] Active role:", role)
 
-            commit = get_commit(
-                Path("data/repositories/opentelemetry-demo")
-            )
+            index_manifest = load_index_manifest()
 
-            repo_id = (
-                "astronomy-shop/"
-                "open-telemetry/opentelemetry-demo"
-                f"@{commit}"
-            )
+            repo_id = load_repo_id(index_manifest)
 
             driver = resources.enter_context(
                 get_driver()
@@ -194,7 +190,7 @@ def main():
                 repo_id=repo_id,
                 qdrant_client=qdrant_client,
                 gemini_client=gemini_client,
-                index_manifest=load_index_manifest()
+                index_manifest=index_manifest
             )
 
             server = build_server(toolbox, role)

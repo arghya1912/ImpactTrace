@@ -6,6 +6,8 @@ from uuid import uuid4
 
 from memory.checkpoint_db import open_checkpointer
 from dotenv import load_dotenv
+
+from runtime_metadata import load_repo_id
 load_dotenv()
 
 from pathlib import Path
@@ -60,16 +62,9 @@ def main():
 
     print("Conversation thread:", thread_id)
 
-    commit = get_commit(
-        Path("data/repositories/opentelemetry-demo")
-    )
-
-    repo_id = (
-        f"astronomy-shop/"
-        f"open-telemetry/opentelemetry-demo@{commit}"
-    )
-
     manifest = load_index_manifest()
+
+    repo_id = load_repo_id(manifest)
 
     gemini_client = get_gemini_client()
     qdrant_client = get_qdrant_client()

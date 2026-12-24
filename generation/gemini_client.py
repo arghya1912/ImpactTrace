@@ -22,18 +22,44 @@ def generate_content_traced(
         and os.getenv("GEMINI_DIAGNOSTIC_MODE") == "1"
     )
 
-    if diagnostic_mode:
-
-        config = config.model_copy(
-            update={
-                "http_options": types.HttpOptions(
-                    timeout=45000,
-                    retry_options=types.HttpRetryOptions(
-                        attempts=1
-                    )
-                )
-            }
+    timeout_ms = (
+        45000
+        if diagnostic_mode
+        else int(
+            os.getenv(
+                "GEMINI_LLM_TIMEOUT_MS",
+                "30000"
+            )
         )
+    )
+
+    if timeout_ms <= 0:
+        raise ValueError("Invalid Gemini timeout")
+
+    http_options = (
+        config.http_options
+        or types.HttpOptions()
+    )
+
+    http_options = http_options.model_copy(
+        update={
+            "timeout": timeout_ms,
+            "retry_options": types.HttpRetryOptions(
+                attempts=1
+            )
+        }
+    )
+
+    config = config.model_copy(
+        update={
+            "http_options": http_options
+        }
+    )
+
+    print(
+        f"[Gemini] Request timeout: {timeout_ms} ms",
+        flush=True
+    )
 
     messages = [
         {

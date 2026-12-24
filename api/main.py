@@ -26,7 +26,7 @@ from api.jobs import JobManager
 from uuid import UUID, uuid4
 
 from graph.graph_db import get_driver
-from graph.graph_ingestion import get_commit
+from runtime_metadata import load_repo_id
 
 from memory.checkpoint_db import open_checkpointer
 
@@ -50,6 +50,12 @@ from orchestration.workflow import (
     build_workflow
 )
 
+from api.auth import (
+    load_demo_auth,
+    protect_request
+)
+
+from fastapi.staticfiles import StaticFiles
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +65,15 @@ async def lifespan(app: FastAPI):
 
     print("[API] Initializing ImpactTrace...", flush=True)
 
+    app.state.demo_auth = load_demo_auth()
+
+    print(
+        "[API] Authentication:",
+        "disabled"
+        if app.state.demo_auth is None
+        else "enabled"
+    )
+
     role = os.getenv(
         "IMPACTTRACE_MCP_ROLE",
         "guest"
@@ -67,16 +82,9 @@ async def lifespan(app: FastAPI):
     if role not in {"developer", "support", "guest"}:
         raise ValueError("Invalid ImpactTrace role")
 
-    commit = get_commit(
-        Path("data/repositories/opentelemetry-demo")
-    )
-
-    repo_id = (
-        f"astronomy-shop/"
-        f"open-telemetry/opentelemetry-demo@{commit}"
-    )
-
     manifest = load_index_manifest()
+
+    repo_id = load_repo_id(manifest)
 
     with ExitStack() as stack:
 
@@ -142,7 +150,16 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+app.middleware("http")(protect_request)
 
+
+@app.get("/livez", include_in_schema=False)
+def livez():
+
+    return {"status": "ready"}
+
+
+@app.get("/api/health", include_in_schema=False)
 @app.get("/health")
 def health(request: Request):
 
@@ -297,6 +314,11 @@ def execute_chat(
         ) from exc
 
 
+@app.post(
+    "/api/chat",
+    response_model=ChatResponse,
+    include_in_schema=False
+)
 @app.post("/chat", response_model=ChatResponse)
 def chat(body: ChatRequest, request: Request):
 
@@ -327,6 +349,12 @@ def chat(body: ChatRequest, request: Request):
 
 
 @app.post(
+    "/api/jobs",
+    response_model=JobAccepted,
+    status_code=202,
+    include_in_schema=False
+)
+@app.post(
     "/jobs",
     response_model=JobAccepted,
     status_code=202
@@ -354,6 +382,11 @@ def submit_job(
 
 
 @app.get(
+    "/api/jobs/{job_id}",
+    response_model=JobStatus,
+    include_in_schema=False
+)
+@app.get(
     "/jobs/{job_id}",
     response_model=JobStatus
 )
@@ -363,3 +396,21 @@ def get_job(
 ):
 
     return request.app.state.jobs.get(job_id)
+
+
+FRONTEND_DIST = (
+    Path(__file__).resolve().parents[1]
+    / "frontend"
+    / "dist"
+)
+
+if (FRONTEND_DIST / "index.html").is_file():
+
+    app.mount(
+        "/",
+        StaticFiles(
+            directory=FRONTEND_DIST,
+            html=True
+        ),
+        name="frontend"
+    )

@@ -1,5 +1,16 @@
 import os
 import json
+import httpx
+
+from google.genai import errors
+
+from generation.evidence_fallback import (
+    build_evidence_only_answer
+)
+
+from generation.retry_policy import (
+    RETRYABLE_STATUS_CODES
+)
 
 from google.genai import types
 from pydantic import BaseModel
@@ -74,24 +85,78 @@ def generate_grounded_answer(
         "evidence": evidence
     }, ensure_ascii=False)
 
-    response = generate_content_traced(
-        client,
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            response_schema=GroundedAnswer
-        ),
-        stage="generation"
-    )
+    if os.getenv("IMPACTTRACE_EVIDENCE_ONLY") == "1":
 
-    if not response.text:
-        raise ValueError("Empty LLM response")
+        answer = GroundedAnswer.model_validate(
+            build_evidence_only_answer(
+                evidence,
+                reason="LLM synthesis is disabled for this run."
+            )
+        )
 
-    answer = GroundedAnswer.model_validate_json(
-        response.text
-    )
+    else:
+
+        try:
+
+            response = generate_content_traced(
+                client,
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    response_mime_type="application/json",
+                    response_schema=GroundedAnswer
+                ),
+                stage="generation"
+            )
+
+        except (
+            errors.APIError,
+            httpx.TimeoutException,
+            httpx.NetworkError,
+            httpx.RemoteProtocolError
+        ) as error:
+
+            if isinstance(error, errors.APIError):
+
+                if (
+                    error.code not in RETRYABLE_STATUS_CODES
+                    and error.code != 429
+                ):
+                    raise
+
+                reason = (
+                    f"The generation provider returned "
+                    f"HTTP {error.code}."
+                )
+
+            else:
+
+                reason = (
+                    "The generation provider encountered "
+                    "a network or timeout error."
+                )
+
+            print(
+                "[Generation] Using evidence-only fallback",
+                flush=True
+            )
+
+            answer = GroundedAnswer.model_validate(
+                build_evidence_only_answer(
+                    evidence,
+                    reason=reason
+                )
+            )
+
+        else:
+
+            if not response.text:
+                raise ValueError("Empty LLM response")
+
+            answer = GroundedAnswer.model_validate_json(
+                response.text
+            )
 
     # Validate references against our retrieved evidence
     for claim in answer.claims:
