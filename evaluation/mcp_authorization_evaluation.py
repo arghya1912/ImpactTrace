@@ -2,10 +2,14 @@ import asyncio
 import sys
 
 from unittest.mock import Mock
-from mcp import Client, StdioServerParameters
+from mcp import Client
 
 from mcp_server.authorization import (
     execute_authorized
+)
+
+from mcp_server.transport import (
+    build_server_parameters
 )
 
 
@@ -46,17 +50,7 @@ async def validate_role(
     forbidden_call=None
 ):
 
-    server_params = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            "-u",
-            "-m",
-            "mcp_server.server"
-        ],
-        env={
-            "IMPACTTRACE_MCP_ROLE": role
-        }
-    )
+    server_params = build_server_parameters(role)
 
     async with Client(server_params) as client:
 

@@ -1,7 +1,9 @@
 import asyncio
-import sys
+from mcp import Client
 
-from mcp import Client, StdioServerParameters
+from mcp_server.transport import (
+    build_server_parameters
+)
 
 from agent_tools.tool_planner import (
     plan_tool_calls
@@ -17,17 +19,7 @@ async def retrieve_async(
     role
 ):
 
-    server_params = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            "-u",
-            "-m",
-            "mcp_server.server"
-        ],
-        env={
-            "IMPACTTRACE_MCP_ROLE": role
-        }
-    )
+    server_params = build_server_parameters(role)
 
     async with Client(server_params) as client:
 

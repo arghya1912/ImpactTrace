@@ -2,7 +2,9 @@ import asyncio
 import sys
 
 from mcp import Client, StdioServerParameters
-
+from mcp_server.transport import (
+    build_server_parameters
+)
 
 async def execute_tool(client, name, arguments):
 
@@ -24,17 +26,7 @@ async def execute_tool(client, name, arguments):
 
 async def main():
 
-    server_params = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            "-u",
-            "-m",
-            "mcp_server.server"
-        ],
-        env={
-            "IMPACTTRACE_MCP_ROLE": "developer"
-        }
-    )
+    server_params = build_server_parameters("developer")
 
     print("Connecting to ImpactTrace MCP server...")
 
