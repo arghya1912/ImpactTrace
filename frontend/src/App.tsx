@@ -372,16 +372,26 @@ function Workspace({ role }: { role: Role }) {
         <div className="topbar-title"><span>Workspace</span><strong title={active.title}>{active.title}</strong></div>
         <div className="topbar-meta"><span className="status-dot" />{busy ? 'Workflow active' : 'Backend connected'}<span className="role-chip">{role}</span></div>
       </header>
-      <div className="deployment-notice">
+      <div className="deployment-notice" role="note">
+
+      <span
+        className="deployment-notice-icon"
+        aria-hidden="true"
+      >
+        i
+      </span>
+
+      <div className="deployment-notice-content">
+
         <div className="deployment-notice-title">
           Free-tier deployment
         </div>
 
         <p>
-          ImpactTrace is hosted on Render's free tier.
-          Initial loading and complex AI queries may
-          take longer than usual. Please allow the
-          workflow to complete.
+          Hosted on Render's free tier. Initial loading
+          and complex queries may take longer.
+          Follow the workflow progress while your
+          answer is prepared.
         </p>
 
         {SAMPLE_TRACE_URL && (
@@ -390,10 +400,13 @@ function Workspace({ role }: { role: Role }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            View example execution trace on LangSmith ↗
+            View example LangSmith trace ↗
           </a>
         )}
+
       </div>
+
+    </div>
       <div className="messages-scroll" ref={scroller}>
         <div className="message-column">
           {!active.turns.length && !pendingText && <section className="welcome">
