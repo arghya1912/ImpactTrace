@@ -15,6 +15,7 @@ A graph-enhanced RAG assistant for understanding microservice architectures and 
 
 ## Architecture
 
+<img width="2722" height="1129" alt="image" src="https://github.com/user-attachments/assets/89b92523-4d36-48ae-98fb-93b26d0e531a" />
 
 **Stack:** Python, FastAPI, LangGraph, MCP, Gemini, Neo4j, Qdrant, PostgreSQL (Neon), LangSmith, React, TypeScript, Docker, and Render.
 
@@ -44,7 +45,7 @@ docker run --rm -p 127.0.0.1:8000:8000 \
   impacttrace:local
 ```
 
-Open `http://127.0.0.1:8000` and enter your configured demo credentials. Indexing and evaluation code are included in the repository.
+Open `http://127.0.0.1:8000`. Indexing and evaluation code are included in the repository.
 
 ## Limitations
 
