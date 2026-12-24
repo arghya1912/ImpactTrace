@@ -223,6 +223,7 @@ function Workspace({ role }: { role: Role }) {
   const pending = state.pending
   const busy = submitting || pending !== null
   const scroller = useRef<HTMLDivElement>(null)
+  const SAMPLE_TRACE_URL = 'https://smith.langchain.com/public/2824f430-3a01-4789-8faa-59f10eb54b9b/r/01a2a71b-f274-768b-9179-16ada4b35c02?start_time=2026-12-24T08%3A12%3A36.34023Z'
 
   useEffect(() => {
     try { localStorage.setItem(storageKey(role), JSON.stringify(state)) }
@@ -369,8 +370,30 @@ function Workspace({ role }: { role: Role }) {
     <main className="main-panel">
       <header className="topbar">
         <div className="topbar-title"><span>Workspace</span><strong title={active.title}>{active.title}</strong></div>
-        <div className="topbar-meta"><span className="status-dot" />{busy ? 'Workflow active' : 'Local backend'}<span className="role-chip">{role}</span></div>
+        <div className="topbar-meta"><span className="status-dot" />{busy ? 'Workflow active' : 'Backend connected'}<span className="role-chip">{role}</span></div>
       </header>
+      <div className="deployment-notice">
+        <div className="deployment-notice-title">
+          Free-tier deployment
+        </div>
+
+        <p>
+          ImpactTrace is hosted on Render's free tier.
+          Initial loading and complex AI queries may
+          take longer than usual. Please allow the
+          workflow to complete.
+        </p>
+
+        {SAMPLE_TRACE_URL && (
+          <a
+            href={SAMPLE_TRACE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View example execution trace on LangSmith ↗
+          </a>
+        )}
+      </div>
       <div className="messages-scroll" ref={scroller}>
         <div className="message-column">
           {!active.turns.length && !pendingText && <section className="welcome">
@@ -418,7 +441,6 @@ function Workspace({ role }: { role: Role }) {
   </div>
 }
 
-const SAMPLE_TRACE_URL = ''
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState('')
@@ -442,27 +464,5 @@ export default function App() {
         <button className="send-button" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Retry connection</button></>
         : <div className="progress-head"><span className="spinner" /> Connecting to ImpactTrace…</div>}
     </div>
-      <div className="deployment-notice">
-    <div className="deployment-notice-title">
-      Free-tier deployment
-    </div>
-
-    <p>
-      ImpactTrace is hosted on Render's free tier.
-      Initial loading and complex AI queries may
-      take longer than usual. Please allow the
-      workflow to complete.
-    </p>
-
-    {SAMPLE_TRACE_URL && (
-      <a
-        href={"https://smith.langchain.com/public/2824f430-3a01-4789-8faa-59f10eb54b9b/r/01a2a71b-f274-768b-9179-16ada4b35c02?start_time=2026-12-24T08%3A12%3A36.34023Z"}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        View example execution trace on LangSmith ↗
-      </a>
-    )}
-  </div>
   </main>
 }
